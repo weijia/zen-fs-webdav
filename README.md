@@ -224,6 +224,66 @@ try {
 
 该库使用现代 Web API，如 `fetch` 和 `ReadableStream`/`WritableStream`。确保你的目标浏览器支持这些 API，或者使用适当的 polyfill。
 
+## 作为同步后端（zen-fs-sync / zen-fs-config）
+
+`zen-fs-webdav` 提供 `SyncableWebDAVFS`——`zen-fs-sync` 的 `SyncableFS` 接口实现，
+可让 WebDAV 直接作为双向同步的一端，也是 `zen-fs-config` 官方支持的同步副本类型。
+
+```typescript
+import { SyncableWebDAVFS } from 'zen-fs-webdav';
+
+const fs = new SyncableWebDAVFS({
+  baseUrl: 'https://dav.example.com/remote.php/dav/files/user/',
+  username: 'user',
+  password: 'pass',
+});
+
+await fs.writeFileWithMtime('/config.json', '{"a":1}', Date.now());
+const stat = await fs.stat('/config.json'); // mtimeMs 精确
+const snapshot = await fs.createSnapshot('/'); // Map<path, FileSnapshot>
+```
+
+在 `zen-fs-config` 中 `type: 'WebDAV'` 开箱即用（已预注册）：
+
+```typescript
+await repo.addBackend('dav-replica', 'WebDAV', {
+  baseUrl: 'https://dav.example.com/remote.php/dav/files/user/',
+  username: 'user',
+  password: 'pass',
+});
+```
+
+### 实现的 `SyncableFS` 方法
+
+| 方法 | 说明 |
+|------|------|
+| `readFile` / `writeFile` / `unlink` / `readdir` / `stat` / `mkdir` / `exists` / `rename` | 必需方法（`rename` 额外提供） |
+| `writeFileWithMtime` | 保留精确 mtime（见下） |
+| `shouldSync` | 远端变更检测（根 ETag，退化为根指纹） |
+| `createSnapshot` | 一次 PROPFIND 批量构建快照 |
+| `onChange` | **不实现**（WebDAV 无推送，同步引擎回退轮询） |
+| `rmdir` / `purgeLegacyMtimeSidecars` | 供 `zen-fs-config` 的 `BackendInstance` 使用 |
+
+### 每目录 mtime 清单
+
+WebDAV 服务端会改写 `Last-Modified`，因此精确 mtime 由客户端持久化在
+**每个目录一个 `.mtime.json` 隐藏清单**中：
+
+```
+/app_data/.mtime.json  →  { "version": 1, "entries": { "config.json": 1761000000000 } }
+```
+
+- 清单是内部实现文件：`readdir` / `createSnapshot` 会过滤掉它，不会被同步。
+- 原子写（临时文件 + `MOVE`），损坏或缺失时静默回退到服务端时间。
+- 旧版本留下的「每文件 `<name>.mtime` sidecar」用
+  `purgeLegacyMtimeSidecars()` 清理，默认会把其值迁移进新清单。
+
+选项：`preciseMtime`（默认 true）、`atomicManifestWrites`（默认 true）、
+`manifestName`（默认 `.mtime.json`）。
+
+详见 [`REQUIREMENTS.md`](./REQUIREMENTS.md) 与
+[`docs/design-sync-backend.md`](./docs/design-sync-backend.md)。
+
 ## 项目结构
 
 ```

@@ -421,3 +421,90 @@ const fs = createWebDAVFileSystem({
   },
 });
 ```
+---
+
+## 同步后端 API（SyncableWebDAVFS）
+
+`SyncableWebDAVFS` 把 `WebDAVFS` 适配为 `zen-fs-sync` 的 `SyncableFS` 接口，
+使 WebDAV 可以参与双向同步，并作为 `zen-fs-config` 的同步副本。
+
+### 构造
+
+```typescript
+import { SyncableWebDAVFS, type SyncableWebDAVFSOptions } from 'zen-fs-webdav';
+
+const fs = new SyncableWebDAVFS({
+  // ── WebDAVOptions（与原 WebDAVFS 一致）──
+  baseUrl: 'https://example.com/webdav/',
+  username: 'user',
+  password: 'password',
+  token: 'bearer-token',      // 可选，优先于 username/password
+  headers: {},                // 可选
+  timeout: 30000,             // 可选
+  httpClient: adapter,        // 可选：自定义请求适配器（测试 / GM_xmlhttpRequest）
+  // ── mtime 清单选项 ──
+  preciseMtime: true,         // 默认 true
+  atomicManifestWrites: true, // 默认 true
+  manifestName: '.mtime.json' // 默认 '.mtime.json'
+});
+```
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+|------|------|------|
+| `readFile` | `(path, encoding?) => Promise<string \| Buffer>` | 传 `encoding` 返回 string，否则 Buffer |
+| `writeFile` | `(path, data) => Promise<void>` | 写入；不登记精确 mtime |
+| `writeFileWithMtime` | `(path, data, mtimeMs) => Promise<void>` | 写入并把精确 mtime 写入所在目录清单 |
+| `unlink` | `(path) => Promise<void>` | 删除文件并摘除清单条目 |
+| `readdir` | `(path) => Promise<string[]>` | 已过滤内部实现文件 |
+| `mkdir` | `(path, { recursive }) => Promise<void>` | WebDAV 原生支持空目录，无需 `.keep` |
+| `rmdir` | `(path) => Promise<void>` | 递归删除目录 |
+| `stat` | `(path) => Promise<FileStat>` | `mtimeMs` 优先取清单中的精确值 |
+| `exists` | `(path) => Promise<boolean>` | — |
+| `rename` | `(old, new) => Promise<void>` | mtime 条目随文件迁移 |
+| `shouldSync` | `() => Promise<boolean>` | 首次建立基准返回 true；基准变化返回 true |
+| `createSnapshot` | `(root?, filter?) => Promise<Map<string, FileSnapshot> \| null>` | 一次 PROPFIND + 每目录一次清单读取 |
+| `purgeLegacyMtimeSidecars` | `(opts?) => Promise<{scanned, migrated, removed, failed}>` | 清理（默认并迁移）旧每文件 `.mtime` sidecar |
+| `invalidateMtimeCache` | `(dir?) => void` | 已知外部变更时手动失效清单缓存 |
+
+### 每目录 mtime 清单
+
+每个目录最多一个隐藏文件 `.mtime.json`：
+
+```json
+{ "version": 1, "entries": { "config.json": 1761000000000, "subdir": 1761000000123 } }
+```
+
+- 内部实现文件：`readdir` 与 `createSnapshot` 都会过滤掉它，永不进入同步集合。
+- 原子写：先 `PUT` 临时文件 `.mtime.json.<rand>.tmp`，再 `MOVE` 覆盖目标；
+  失败回退为直接 `PUT`。
+- 清单缺失 / 非法 JSON / 版本不符：静默回退到服务端 `Last-Modified`。
+- 条目清空后清单文件自动删除。
+
+### 过滤器（SyncFilter）
+
+`createSnapshot(root, filter)` 支持 `zen-fs-sync` 的 `SyncFilter`：
+
+```typescript
+await fs.createSnapshot('/', {
+  includePrefixes: ['/configs'],
+  excludePrefixes: ['/configs/tmp'],
+  includeGlobs: ['*.json'],
+});
+```
+
+### 独立导出的工具
+
+```typescript
+import {
+  MtimeManifestStore,
+  isMtimeManifest,
+  isMtimeTempFile,
+  isLegacyMtimeSidecar,
+  isInternalFile,
+  purgeLegacyMtimeSidecars,
+  MTIME_MANIFEST_NAME,
+  LEGACY_MTIME_SUFFIX,
+} from 'zen-fs-webdav';
+```

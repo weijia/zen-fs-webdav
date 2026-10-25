@@ -41,4 +41,22 @@ export {
 } from './debug';
 
 // 导出 zen-fs-sync 兼容适配器（SyncableFS 接口实现）
-export { SyncableWebDAVFS } from './syncable-webdav-fs';
+export { SyncableWebDAVFS, purgeLegacyMtimeSidecars } from './syncable-webdav-fs';
+export type { SyncableWebDAVFSOptions } from './syncable-webdav-fs';
+
+// 导出每目录 mtime 清单相关工具（内部实现文件的判定与清理）
+export {
+  MtimeManifestStore,
+  isMtimeManifest,
+  isMtimeTempFile,
+  isLegacyMtimeSidecar,
+  isInternalFile,
+  MTIME_MANIFEST_NAME,
+  MTIME_MANIFEST_VERSION,
+  LEGACY_MTIME_SUFFIX,
+} from './mtime-manifest';
+export type {
+  MtimeManifestOptions,
+  PurgeLegacyOptions,
+  PurgeLegacyResult,
+} from './mtime-manifest';

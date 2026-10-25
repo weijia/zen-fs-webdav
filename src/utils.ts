@@ -579,6 +579,12 @@ export function parseWebDAVXml(xml: string, basePath: string): Stats[] {
       lastModified: getCaseInsensitive(prop, 'd:getlastmodified', 'getlastmodified')
         ? new Date(String(getCaseInsensitive(prop, 'd:getlastmodified', 'getlastmodified')))
         : undefined,
+      // ETag 用于远端变更检测（SyncableFS.shouldSync 的基准）。
+      // 早期版本没有回填这个字段，导致 `Stats.etag` 永远是 undefined，
+      // shouldSync() 因而每次都退化成「重新同步」。
+      etag: getCaseInsensitive(prop, 'd:getetag', 'getetag')
+        ? String(getCaseInsensitive(prop, 'd:getetag', 'getetag'))
+        : undefined,
     });
   }
   return result;

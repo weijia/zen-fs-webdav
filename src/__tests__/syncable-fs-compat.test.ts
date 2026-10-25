@@ -102,17 +102,23 @@ conditionalDescribe('SyncableWebDAVFS SyncableFS contract (live server)', () => 
 
   afterAll(async () => {
     try {
+      // 清理内部文件（每目录清单 + 旧 sidecar），再删数据文件与目录本身
+      const purge = (fs as any).purgeLegacyMtimeSidecars?.bind(fs);
+      if (typeof purge === 'function') {
+        await purge({ root, migrate: false }).catch(() => undefined);
+      }
+      await fs.unlink(`${root}/.mtime.json`).catch(() => undefined);
       const entries = await fs.readdir(root);
       for (const e of entries) {
         const p = `${root}/${e}`;
         const st = await fs.stat(p);
         if (isDirectory(st)) {
-          await fs.unlink(`${p}/${e}.mtime`).catch(() => undefined);
+          await fs.rmdir(p).catch(() => undefined);
         } else {
-          await fs.unlink(p);
+          await fs.unlink(p).catch(() => undefined);
         }
       }
-      await fs.unlink(root).catch(() => undefined);
+      await fs.rmdir(root).catch(() => undefined);
     } catch {
       /* ignore */
     }
@@ -148,9 +154,10 @@ conditionalDescribe('SyncableWebDAVFS SyncableFS contract (live server)', () => 
     expect(await fs.exists(`${root}/nope.txt`)).toBe(false);
   });
 
-  it('readdir lists only real files (no .mtime sidecars)', async () => {
+  it('readdir lists only real files (no .mtime.json manifest / .mtime sidecars)', async () => {
     const list = await fs.readdir(root);
     expect(list).toContain('hello.txt');
+    expect(list.some(n => n === '.mtime.json')).toBe(false);
     expect(list.some(n => n.endsWith('.mtime'))).toBe(false);
   });
 
@@ -164,7 +171,7 @@ conditionalDescribe('SyncableWebDAVFS SyncableFS contract (live server)', () => 
     expect((await fs.readFile(to)).toString()).toBe('x');
   });
 
-  it('writeFileWithMtime preserves exact mtime (via .mtime sidecar)', async () => {
+  it('writeFileWithMtime preserves exact mtime (via per-directory manifest)', async () => {
     const path = `${root}/precise.txt`;
     const fixedMtime = 1_700_000_000_000;
     await fs.writeFileWithMtime(path, 'keep my time', fixedMtime);
@@ -182,8 +189,9 @@ conditionalDescribe('SyncableWebDAVFS SyncableFS contract (live server)', () => 
     expect(snapshot).toBeInstanceOf(Map);
     const paths = Array.from(snapshot!.keys());
     expect(paths.some(p => p.endsWith('/hello.txt'))).toBe(true);
-    // sidecar 不应出现在快照中
+    // 内部实现文件（清单 / 旧 sidecar）不应出现在快照中
     expect(paths.some(p => p.endsWith('.mtime'))).toBe(false);
+    expect(paths.some(p => p.endsWith('.mtime.json'))).toBe(false);
     // 每个条目都是合法 FileSnapshot
     for (const [, s] of snapshot!) {
       expect(typeof s.path).toBe('string');
