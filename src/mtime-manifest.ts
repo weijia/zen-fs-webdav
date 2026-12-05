@@ -63,11 +63,7 @@ export function isLegacyMtimeSidecar(fileName: string): boolean {
  * `readdir` / `createSnapshot` 必须用它过滤，调用者不应看到任何内部文件。
  */
 export function isInternalFile(fileName: string): boolean {
-  return (
-    isMtimeManifest(fileName) ||
-    isMtimeTempFile(fileName) ||
-    isLegacyMtimeSidecar(fileName)
-  );
+  return isMtimeManifest(fileName) || isMtimeTempFile(fileName) || isLegacyMtimeSidecar(fileName);
 }
 
 /** 过滤掉内部实现文件，保留 `name` 字段兼容的各种条目形状。 */
@@ -125,9 +121,7 @@ function manifestPathFor(dir: string, manifestName: string): string {
 function tempPathFor(dir: string, manifestName: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
   const d = normalizePath(dir);
-  return d === '/'
-    ? `/${manifestName}.${rand}.tmp`
-    : `${d}/${manifestName}.${rand}.tmp`;
+  return d === '/' ? `/${manifestName}.${rand}.tmp` : `${d}/${manifestName}.${rand}.tmp`;
 }
 
 function emptyManifest(): ManifestData {
@@ -393,10 +387,13 @@ export class MtimeManifestStore {
     const prev = this.locks.get(d) ?? Promise.resolve();
     const next = prev.then(fn, fn);
     // 无论成功失败都把队列推进下去
-    this.locks.set(d, next.then(
-      () => undefined,
-      () => undefined,
-    ));
+    this.locks.set(
+      d,
+      next.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
     return next;
   }
 
@@ -458,7 +455,9 @@ export class MtimeManifestStore {
    * 递归列举（含隐藏文件）。
    * 优先 `Depth: infinity`，失败则退化为逐层 BFS。
    */
-  private async listAll(root: string): Promise<{ name: string; path: string; isDirectory: boolean }[]> {
+  private async listAll(
+    root: string,
+  ): Promise<{ name: string; path: string; isDirectory: boolean }[]> {
     const out: { name: string; path: string; isDirectory: boolean }[] = [];
     try {
       const all = await this.fs.readDir(root, { recursive: true, includeHidden: true });

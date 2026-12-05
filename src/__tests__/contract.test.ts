@@ -115,7 +115,7 @@ describe('contract §6.6：readdir 只给名字', () => {
     expect(names.sort()).toEqual(['a.txt', 'b.txt']);
     expect(names).not.toContain('.');
     expect(names).not.toContain('..');
-    expect(names.some((n) => n.includes('/'))).toBe(false);
+    expect(names.some(n => n.includes('/'))).toBe(false);
   });
 });
 

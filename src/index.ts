@@ -55,8 +55,4 @@ export {
   MTIME_MANIFEST_VERSION,
   LEGACY_MTIME_SUFFIX,
 } from './mtime-manifest';
-export type {
-  MtimeManifestOptions,
-  PurgeLegacyOptions,
-  PurgeLegacyResult,
-} from './mtime-manifest';
+export type { MtimeManifestOptions, PurgeLegacyOptions, PurgeLegacyResult } from './mtime-manifest';

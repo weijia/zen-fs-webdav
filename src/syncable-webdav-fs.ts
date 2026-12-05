@@ -205,7 +205,9 @@ export class SyncableWebDAVFS implements SyncableFS {
   async readdir(path: string): Promise<string[]> {
     const entries = await this.fs.readDir(path, { includeHidden: true });
     // 递归列举时 entry.name 可能含 `/`，统一按 basename 判定
-    return entries.filter(entry => !isInternalFile(getBasename(entry.path))).map(entry => entry.name);
+    return entries
+      .filter(entry => !isInternalFile(getBasename(entry.path)))
+      .map(entry => entry.name);
   }
 
   async mkdir(path: string, options?: { recursive?: boolean }): Promise<void> {

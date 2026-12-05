@@ -236,13 +236,9 @@ export class MemoryWebDAVServer {
       `<D:href>${xmlEscape(href)}</D:href>`,
       '<D:propstat>',
       '<D:prop>',
-      isDir
-        ? '<D:resourcetype><D:collection/></D:resourcetype>'
-        : '<D:resourcetype/>',
+      isDir ? '<D:resourcetype><D:collection/></D:resourcetype>' : '<D:resourcetype/>',
       `<D:getlastmodified>${httpDate(node.mtimeMs)}</D:getlastmodified>`,
-      isDir
-        ? ''
-        : `<D:getcontentlength>${size}</D:getcontentlength>`,
+      isDir ? '' : `<D:getcontentlength>${size}</D:getcontentlength>`,
       `<D:getetag>${xmlEscape(etag)}</D:getetag>`,
       '</D:prop>',
       '<D:status>HTTP/1.1 200 OK</D:status>',

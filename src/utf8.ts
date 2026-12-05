@@ -14,7 +14,9 @@ export function utf8Decode(data: string | Uint8Array | ArrayBuffer): string {
     return new TextDecoder().decode(bytes);
   }
   if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)).toString('utf-8');
+    return Buffer.from(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    ).toString('utf-8');
   }
   let out = '';
   for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
